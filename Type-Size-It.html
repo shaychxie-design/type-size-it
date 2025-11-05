@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Embedded System Type Sizing Generator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #F2F2F7;
+            padding: 40px 20px;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: -1;
+            background: #F2F2F7;
+        }
+
+        /* Blurred color circles for background effect */
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: -1;
+            background-image: 
+                radial-gradient(circle at 79% 66%, rgba(255, 254, 192, 0.6), transparent 75%),
+                radial-gradient(circle at 21% 35%, rgba(192, 237, 255, 0.6), transparent 75%),
+                radial-gradient(circle at 29% 67%, rgba(254, 192, 255, 0.6), transparent 66%),
+                radial-gradient(circle at 84% 56%, rgba(200, 232, 184, 0.6), transparent 66%);
+            filter: blur(80px);
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 32px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #1a1a1a;
+            animation: fadeUp 0.6s ease-out forwards;
+            opacity: 0;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 40px;
+            font-size: 14px;
+            line-height: 1.5;
+            animation: fadeUp 0.6s ease-out forwards;
+            animation-delay: 0.05s;
+            opacity: 0;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 32px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            animation: fadeUp 0.6s ease-out forwards;
+            opacity: 0;
+        }
+
+        .card:nth-child(1) {
+            animation-delay: 0.1s;
+        }
+
+        .card:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .card:nth-child(3) {
+            animation-delay: 0.3s;
+        }
+
+        .card:nth-child(4) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 24px;
+            color: #1a1a1a;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 24px;
+            margin-bottom: 20px;
+            align-items: flex-end;
+            flex-wrap: wrap;
+        }
+
+        .input-group {
+            flex: 1;
+            min-width: 160px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 14px;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .input-with-unit {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            min-width: 0;
+        }
+
+        input[type="number"] {
+            flex: 1;
+            min-width: 60px;
+            padding: 10px 14px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 15px;
+            background: white;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .unit {
+            color: #666;
+            font-size: 14px;
+            min-width: 30px;
+        }
+
+        .unit-toggle {
+            display: flex;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .unit-toggle button {
+            padding: 8px 12px;
+            border: none;
+            background: white;
+            cursor: pointer;
+            font-size: 14px;
+            color: #666;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .unit-toggle button.active {
+            background: #e5e7eb;
+            color: #1a1a1a;
+            font-weight: 500;
+        }
+
+        .info-text {
+            color: #666;
+            font-size: 14px;
+            margin-top: 16px;
+        }
+
+        .text-sizing-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .export-container {
+            position: relative;
+        }
+
+        .export-btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .export-btn:hover {
+            background: #2563eb;
+        }
+
+        .export-dropdown {
+            position: absolute;
+            right: 0;
+            top: calc(100% + 8px);
+            background: white;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            min-width: 220px;
+            z-index: 100;
+            display: none;
+        }
+
+        .export-dropdown.active {
+            display: block;
+        }
+
+        .export-option {
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: background 0.15s;
+            border-bottom: 1px solid #f3f4f6;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .export-option:last-child {
+            border-bottom: none;
+        }
+
+        .export-option:hover {
+            background: #f9fafb;
+        }
+
+        .export-option-title {
+            font-size: 14px;
+            font-weight: 500;
+            color: #1a1a1a;
+        }
+
+        .export-option-desc {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .export-arrow {
+            width: 0;
+            height: 0;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+            border-top: 5px solid white;
+            transition: transform 0.2s;
+        }
+
+        .export-btn.active .export-arrow {
+            transform: rotate(180deg);
+        }
+
+        .sizing-controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        select {
+            padding: 10px 14px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 14px;
+            background: white;
+            cursor: pointer;
+        }
+
+        select:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .results-table {
+            width: 100%;
+        }
+
+        .results-table thead {
+            margin-bottom: 0;
+        }
+
+        .results-table thead tr {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e5e7eb;
+            margin-bottom: 16px;
+        }
+
+        .results-table thead th {
+            text-align: left;
+            font-size: 14px;
+            font-weight: 600;
+            color: #666;
+        }
+
+        .results-table tbody {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .result-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #f3f4f6;
+        }
+
+        .result-row:nth-child(odd) {
+            background-color: #fafafa;
+            margin: 0 -32px;
+            padding: 12px 32px;
+        }
+
+        .distance-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .distance-main {
+            font-size: 16px;
+            font-weight: 500;
+            color: #1a1a1a;
+            margin-bottom: 2px;
+        }
+
+        .distance-sub {
+            font-size: 13px;
+            color: #999;
+        }
+
+        .size-value {
+            font-size: 16px;
+            font-weight: 500;
+            color: #1a1a1a;
+            text-align: left;
+        }
+
+        .about-section {
+            line-height: 1.7;
+        }
+
+        .about-section p {
+            margin-bottom: 16px;
+            color: #444;
+            font-size: 14px;
+        }
+
+        .about-section ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .about-section li {
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 8px;
+            padding-left: 16px;
+            position: relative;
+        }
+
+        .about-section li::before {
+            content: "•";
+            position: absolute;
+            left: 0;
+        }
+
+        .footer {
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+            margin-top: 40px;
+            animation: fadeUp 0.6s ease-out forwards;
+            animation-delay: 0.5s;
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Embedded System Type Sizing Generator</h1>
+        <p class="subtitle">Generate comprehensive text styles for Figma based on screen dimensions and HE75 standards for optimal readability.</p>
+
+        <div class="card">
+            <h2 class="card-title">Screen Info</h2>
+            <div class="input-row">
+                <div class="input-group">
+                    <label for="width">Width</label>
+                    <div class="input-with-unit">
+                        <input type="number" id="width" value="1280">
+                        <span class="unit">px</span>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label for="height">Height</label>
+                    <div class="input-with-unit">
+                        <input type="number" id="height" value="800">
+                        <span class="unit">px</span>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label for="diagonal">Diagonal</label>
+                    <div class="input-with-unit">
+                        <input type="number" id="diagonal" value="12.1" step="0.1">
+                        <div class="unit-toggle">
+                            <button class="active" data-unit="in">in</button>
+                            <button data-unit="cm">cm</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="info-text">
+                <strong>Aspect Ratio:</strong> <span id="aspect-ratio">8:5</span> &nbsp;&nbsp;&nbsp;
+                <strong>PPI (Pixels Per Inch):</strong> <span id="ppi">125</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="text-sizing-header">
+                <h2 class="card-title" style="margin-bottom: 0;">Text Sizing</h2>
+                <div class="export-container">
+                    <button class="export-btn" onclick="toggleExportMenu()">
+                        Export
+                        <div class="export-arrow"></div>
+                    </button>
+                    <div class="export-dropdown" id="export-dropdown">
+                        <div class="export-option" onclick="exportFormat('figma-plugin')">
+                            <div class="export-option-title">🎯 Figma Plugin Script</div>
+                            <div class="export-option-desc">Run in Figma to auto-generate artboard</div>
+                        </div>
+                        <div class="export-option" onclick="exportFormat('svg')">
+                            <div class="export-option-title">🖼️ SVG File</div>
+                            <div class="export-option-desc">Download & import into Figma</div>
+                        </div>
+                        <div class="export-option" onclick="exportFormat('csv')">
+                            <div class="export-option-title">📊 CSV Format</div>
+                            <div class="export-option-desc">Import into spreadsheets</div>
+                        </div>
+                        <div class="export-option" onclick="exportFormat('figma')">
+                            <div class="export-option-title">🎨 Figma Text Styles</div>
+                            <div class="export-option-desc">Ready-to-use naming convention</div>
+                        </div>
+                        <div class="export-option" onclick="exportFormat('json')">
+                            <div class="export-option-title">📦 JSON (Design Tokens)</div>
+                            <div class="export-option-desc">For plugins & design systems</div>
+                        </div>
+                        <div class="export-option" onclick="exportFormat('markdown')">
+                            <div class="export-option-title">📝 Markdown Table</div>
+                            <div class="export-option-desc">For documentation</div>
+                        </div>
+                        <div class="export-option" onclick="exportFormat('reference')">
+                            <div class="export-option-title">📋 Quick Reference</div>
+                            <div class="export-option-desc">Print-friendly format</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sizing-controls">
+                <div class="control-group">
+                    <label>Viewing Distance</label>
+                    <select id="distance-unit">
+                        <option value="imperial">Units: in and ft</option>
+                        <option value="metric">Units: cm and m</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label>Critical Information</label>
+                    <select id="critical-mode">
+                        <option value="upper">Upper Preferred</option>
+                        <option value="minimal">Minimal</option>
+                        <option value="range">Range</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label>Non-critical Information</label>
+                    <select id="noncritical-mode">
+                        <option value="upper">Upper Preferred</option>
+                        <option value="minimal">Minimal</option>
+                        <option value="range">Range</option>
+                    </select>
+                </div>
+            </div>
+
+            <table class="results-table">
+                <thead>
+                    <tr>
+                        <th>Viewing Distance</th>
+                        <th>Critical Information</th>
+                        <th>Non-critical Information</th>
+                    </tr>
+                </thead>
+                <tbody id="results-body">
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card about-section">
+            <h2 class="card-title">About HE75 Standard</h2>
+            <p>The HE75 standard provides guidelines for determining minimum character heights based on viewing distance and visual task criticality. Critical tasks (0.2667° - 0.3667° visual angle range) require larger text for accuracy and safety, while non-critical tasks (0.2° - 0.233° visual angle range) can use smaller text for efficiency. This generator creates comprehensive text style systems with ranges for all common viewing distances in digital signage and display applications.</p>
+            <ul>
+                <li>Reference: Table 6.2 "Recommended character height and corresponding font sizes for various reading distances"</li>
+                <li>Reference: Section 3.21 "Character Height: Distance between the top and bottom of edges of a non-accented capital letter" [ISO 9241-3:1992]</li>
+                <li>Note: Figma uses px for font sizes, which are provided directly by this generator for seamless integration</li>
+            </ul>
+        </div>
+
+        <div class="footer">© by Shay Xie 2025</div>
+    </div>
+
+    <script>
+        // HE75 Standard calculations
+        const HE75_CRITICAL_MIN = 0.2667; // degrees
+        const HE75_CRITICAL_MAX = 0.3667; // degrees
+        const HE75_NONCRITICAL_MIN = 0.2; // degrees
+        const HE75_NONCRITICAL_MAX = 0.233; // degrees
+
+        const distances = [
+            { imperial: '16 in', metric: '41 cm', context: 'e.g., phone', inches: 16 },
+            { imperial: '2 ft', metric: '61 cm', context: 'e.g., laptop', inches: 24 },
+            { imperial: '3 ft', metric: '91 cm', context: 'e.g., across the bed (short side)', inches: 36 },
+            { imperial: '6 ft', metric: '183 cm', context: 'e.g., across the bed', inches: 72 },
+            { imperial: '8 ft', metric: '244 cm', context: 'e.g., across the bed', inches: 96 },
+            { imperial: '10 ft', metric: '305 cm', context: 'e.g., across the room', inches: 120 }
+        ];
+
+        function calculatePPI() {
+            const width = parseFloat(document.getElementById('width').value) || 1280;
+            const height = parseFloat(document.getElementById('height').value) || 800;
+            const diagonal = parseFloat(document.getElementById('diagonal').value) || 12.1;
+            const unit = document.querySelector('.unit-toggle button.active').dataset.unit;
+            
+            const diagonalInches = unit === 'cm' ? diagonal / 2.54 : diagonal;
+            const diagonalPixels = Math.sqrt(width * width + height * height);
+            const ppi = diagonalPixels / diagonalInches;
+            
+            return ppi;
+        }
+
+        function calculateAspectRatio() {
+            const width = parseFloat(document.getElementById('width').value) || 1280;
+            const height = parseFloat(document.getElementById('height').value) || 800;
+            
+            const gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
+            const divisor = gcd(width, height);
+            
+            return `${width/divisor}:${height/divisor}`;
+        }
+
+        function degreesToHeight(degrees, distanceInches) {
+            // Convert viewing angle to character height
+            // height = 2 * distance * tan(angle/2)
+            const radians = degrees * Math.PI / 180;
+            const heightInches = 2 * distanceInches * Math.tan(radians / 2);
+            return heightInches;
+        }
+
+        function calculateFontSize(heightInches, ppi) {
+            // Convert physical height to pixels
+            const heightPixels = heightInches * ppi;
+            // Font size is typically about 0.75 of the cap height
+            return Math.round(heightPixels / 0.75);
+        }
+
+        function updateResults() {
+            const ppi = calculatePPI();
+            const distanceUnit = document.getElementById('distance-unit').value;
+            const criticalMode = document.getElementById('critical-mode').value;
+            const noncriticalMode = document.getElementById('noncritical-mode').value;
+            
+            // Determine angles based on mode
+            let criticalAngle, noncriticalAngle;
+            let criticalIsRange = false, noncriticalIsRange = false;
+            
+            switch(criticalMode) {
+                case 'upper':
+                    criticalAngle = HE75_CRITICAL_MAX;
+                    break;
+                case 'minimal':
+                    criticalAngle = HE75_CRITICAL_MIN;
+                    break;
+                case 'range':
+                    criticalIsRange = true;
+                    break;
+                default:
+                    criticalAngle = HE75_CRITICAL_MAX;
+            }
+            
+            switch(noncriticalMode) {
+                case 'upper':
+                    noncriticalAngle = HE75_NONCRITICAL_MAX;
+                    break;
+                case 'minimal':
+                    noncriticalAngle = HE75_NONCRITICAL_MIN;
+                    break;
+                case 'range':
+                    noncriticalIsRange = true;
+                    break;
+                default:
+                    noncriticalAngle = HE75_NONCRITICAL_MIN;
+            }
+            
+            const tbody = document.getElementById('results-body');
+            tbody.innerHTML = '';
+            
+            distances.forEach(distance => {
+                let criticalText, noncriticalText;
+                
+                if (criticalIsRange) {
+                    const heightMin = degreesToHeight(HE75_CRITICAL_MIN, distance.inches);
+                    const heightMax = degreesToHeight(HE75_CRITICAL_MAX, distance.inches);
+                    const fontSizeMin = calculateFontSize(heightMin, ppi);
+                    const fontSizeMax = calculateFontSize(heightMax, ppi);
+                    criticalText = `${fontSizeMin}-${fontSizeMax} px`;
+                } else {
+                    const heightCritical = degreesToHeight(criticalAngle, distance.inches);
+                    const fontSizeCritical = calculateFontSize(heightCritical, ppi);
+                    criticalText = `${fontSizeCritical} px`;
+                }
+                
+                if (noncriticalIsRange) {
+                    const heightMin = degreesToHeight(HE75_NONCRITICAL_MIN, distance.inches);
+                    const heightMax = degreesToHeight(HE75_NONCRITICAL_MAX, distance.inches);
+                    const fontSizeMin = calculateFontSize(heightMin, ppi);
+                    const fontSizeMax = calculateFontSize(heightMax, ppi);
+                    noncriticalText = `${fontSizeMin}-${fontSizeMax} px`;
+                } else {
+                    const heightNoncritical = degreesToHeight(noncriticalAngle, distance.inches);
+                    const fontSizeNoncritical = calculateFontSize(heightNoncritical, ppi);
+                    noncriticalText = `${fontSizeNoncritical} px`;
+                }
+                
+                const row = document.createElement('div');
+                row.className = 'result-row';
+                row.innerHTML = `
+                    <div class="distance-info">
+                        <div class="distance-main">${distanceUnit === 'imperial' ? distance.imperial : distance.metric}</div>
+                        <div class="distance-sub">${distance.context}</div>
+                    </div>
+                    <div class="size-value">${criticalText}</div>
+                    <div class="size-value">${noncriticalText}</div>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function updateInfo() {
+            document.getElementById('aspect-ratio').textContent = calculateAspectRatio();
+            document.getElementById('ppi').textContent = Math.round(calculatePPI());
+            updateResults();
+        }
+
+        function toggleExportMenu() {
+            const dropdown = document.getElementById('export-dropdown');
+            const button = document.querySelector('.export-btn');
+            dropdown.classList.toggle('active');
+            button.classList.toggle('active');
+        }
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(event) {
+            const exportContainer = document.querySelector('.export-container');
+            if (exportContainer && !exportContainer.contains(event.target)) {
+                document.getElementById('export-dropdown').classList.remove('active');
+                document.querySelector('.export-btn').classList.remove('active');
+            }
+        });
+
+        function getExportData() {
+            const ppi = calculatePPI();
+            const distanceUnit = document.getElementById('distance-unit').value;
+            const criticalMode = document.getElementById('critical-mode').value;
+            const noncriticalMode = document.getElementById('noncritical-mode').value;
+            
+            let criticalAngle, noncriticalAngle;
+            let criticalIsRange = false, noncriticalIsRange = false;
+            
+            switch(criticalMode) {
+                case 'upper':
+                    criticalAngle = HE75_CRITICAL_MAX;
+                    break;
+                case 'minimal':
+                    criticalAngle = HE75_CRITICAL_MIN;
+                    break;
+                case 'range':
+                    criticalIsRange = true;
+                    break;
+                default:
+                    criticalAngle = HE75_CRITICAL_MAX;
+            }
+            
+            switch(noncriticalMode) {
+                case 'upper':
+                    noncriticalAngle = HE75_NONCRITICAL_MAX;
+                    break;
+                case 'minimal':
+                    noncriticalAngle = HE75_NONCRITICAL_MIN;
+                    break;
+                case 'range':
+                    noncriticalIsRange = true;
+                    break;
+                default:
+                    noncriticalAngle = HE75_NONCRITICAL_MIN;
+            }
+
+            const data = [];
+            distances.forEach(distance => {
+                let criticalText, criticalMin, criticalMax, noncriticalText, noncriticalMin, noncriticalMax;
+                
+                if (criticalIsRange) {
+                    const heightMin = degreesToHeight(HE75_CRITICAL_MIN, distance.inches);
+                    const heightMax = degreesToHeight(HE75_CRITICAL_MAX, distance.inches);
+                    criticalMin = calculateFontSize(heightMin, ppi);
+                    criticalMax = calculateFontSize(heightMax, ppi);
+                    criticalText = `${criticalMin}-${criticalMax}`;
+                } else {
+                    const heightCritical = degreesToHeight(criticalAngle, distance.inches);
+                    const critical = calculateFontSize(heightCritical, ppi);
+                    criticalMin = criticalMax = critical;
+                    criticalText = `${critical}`;
+                }
+                
+                if (noncriticalIsRange) {
+                    const heightMin = degreesToHeight(HE75_NONCRITICAL_MIN, distance.inches);
+                    const heightMax = degreesToHeight(HE75_NONCRITICAL_MAX, distance.inches);
+                    noncriticalMin = calculateFontSize(heightMin, ppi);
+                    noncriticalMax = calculateFontSize(heightMax, ppi);
+                    noncriticalText = `${noncriticalMin}-${noncriticalMax}`;
+                } else {
+                    const heightNoncritical = degreesToHeight(noncriticalAngle, distance.inches);
+                    const noncritical = calculateFontSize(heightNoncritical, ppi);
+                    noncriticalMin = noncriticalMax = noncritical;
+                    noncriticalText = `${noncritical}`;
+                }
+
+                data.push({
+                    distance: distanceUnit === 'imperial' ? distance.imperial : distance.metric,
+                    distanceRaw: distance.inches,
+                    context: distance.context,
+                    critical: criticalText,
+                    criticalMin,
+                    criticalMax,
+                    noncritical: noncriticalText,
+                    noncriticalMin,
+                    noncriticalMax,
+                    isRange: criticalIsRange || noncriticalIsRange
+                });
+            });
+
+            return {
+                data,
+                ppi: Math.round(ppi),
+                width: document.getElementById('width').value,
+                height: document.getElementById('height').value,
+                distanceUnit,
+                criticalMode,
+                noncriticalMode
+            };
+        }
+
+        function exportFormat(format) {
+            toggleExportMenu();
+            const exportData = getExportData();
+            let output = '';
+
+            switch(format) {
+                case 'figma-plugin':
+                    output = generateFigmaPlugin(exportData);
+                    copyToClipboard(output, format);
+                    break;
+                case 'svg':
+                    generateSVG(exportData);
+                    return; // SVG is downloaded, not copied
+                case 'csv':
+                    output = generateCSV(exportData);
+                    copyToClipboard(output, format);
+                    break;
+                case 'figma':
+                    output = generateFigmaStyles(exportData);
+                    copyToClipboard(output, format);
+                    break;
+                case 'json':
+                    output = generateJSON(exportData);
+                    copyToClipboard(output, format);
+                    break;
+                case 'markdown':
+                    output = generateMarkdown(exportData);
+                    copyToClipboard(output, format);
+                    break;
+                case 'reference':
+                    output = generateReference(exportData);
+                    copyToClipboard(output, format);
+                    break;
+            }
+        }
+
+        function generateFigmaPlugin(exportData) {
+            let script = `// HE75 Type Sizing Generator - Figma Plugin Script
+// Paste this into Figma: Plugins > Development > New Plugin > Run
+// This will create a frame with your type sizing reference
+
+figma.showUI(__html__, { visible: false });
+
+async function main() {
+  // Create main frame at screen dimensions
+  const frame = figma.createFrame();
+  frame.name = "HE75 Type Sizing Reference";
+  frame.resize(${exportData.width}, ${exportData.height});
+  frame.fills = [{ type: 'SOLID', color: { r: 0.98, g: 0.98, b: 0.98 } }];
+  
+  // Add title
+  const title = figma.createText();
+  await figma.loadFontAsync({ family: "Inter", style: "Bold" });
+  title.fontName = { family: "Inter", style: "Bold" };
+  title.fontSize = 32;
+  title.characters = "HE75 Type Sizing Reference";
+  title.x = 60;
+  title.y = 60;
+  title.fills = [{ type: 'SOLID', color: { r: 0.1, g: 0.1, b: 0.1 } }];
+  frame.appendChild(title);
+  
+  // Add subtitle
+  const subtitle = figma.createText();
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  subtitle.fontName = { family: "Inter", style: "Regular" };
+  subtitle.fontSize = 14;
+  subtitle.characters = "Screen: ${exportData.width}×${exportData.height}px | PPI: ${exportData.ppi} | Generated: ${new Date().toLocaleDateString()}";
+  subtitle.x = 60;
+  subtitle.y = 100;
+  subtitle.fills = [{ type: 'SOLID', color: { r: 0.4, g: 0.4, b: 0.4 } }];
+  frame.appendChild(subtitle);
+  
+  // Table header
+  let yPos = 160;
+  const headerData = [
+    { text: "Viewing Distance", x: 60, weight: "Semi Bold" },
+    { text: "Critical Information", x: 300, weight: "Semi Bold" },
+    { text: "Non-critical Information", x: 540, weight: "Semi Bold" }
+  ];
+  
+  await figma.loadFontAsync({ family: "Inter", style: "Semi Bold" });
+  headerData.forEach(header => {
+    const headerText = figma.createText();
+    headerText.fontName = { family: "Inter", style: "Semi Bold" };
+    headerText.fontSize = 14;
+    headerText.characters = header.text;
+    headerText.x = header.x;
+    headerText.y = yPos;
+    headerText.fills = [{ type: 'SOLID', color: { r: 0.4, g: 0.4, b: 0.4 } }];
+    frame.appendChild(headerText);
+  });
+  
+  // Separator line
+  yPos += 35;
+  const line = figma.createLine();
+  line.x = 60;
+  line.y = yPos;
+  line.resize(${exportData.width - 120}, 0);
+  line.strokes = [{ type: 'SOLID', color: { r: 0.88, g: 0.88, b: 0.88 } }];
+  frame.appendChild(line);
+  
+  yPos += 20;
+  
+  // Add data rows
+  const data = ${JSON.stringify(exportData.data.map(row => ({
+    distance: row.distance,
+    context: row.context,
+    criticalSize: row.criticalMin,
+    noncriticalSize: row.noncriticalMin
+  })))};
+  
+  for (let i = 0; i < data.length; i++) {
+    const row = data[i];
+    const isEven = i % 2 === 0;
+    
+    // Background for zebra striping
+    if (isEven) {
+      const bg = figma.createRectangle();
+      bg.x = 0;
+      bg.y = yPos - 10;
+      bg.resize(${exportData.width}, 80);
+      bg.fills = [{ type: 'SOLID', color: { r: 0.98, g: 0.98, b: 0.98 } }];
+      frame.appendChild(bg);
+    }
+    
+    // Distance label
+    await figma.loadFontAsync({ family: "Inter", style: "Medium" });
+    const distLabel = figma.createText();
+    distLabel.fontName = { family: "Inter", style: "Medium" };
+    distLabel.fontSize = 16;
+    distLabel.characters = row.distance;
+    distLabel.x = 60;
+    distLabel.y = yPos;
+    distLabel.fills = [{ type: 'SOLID', color: { r: 0.1, g: 0.1, b: 0.1 } }];
+    frame.appendChild(distLabel);
+    
+    // Context label
+    await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+    const contextLabel = figma.createText();
+    contextLabel.fontName = { family: "Inter", style: "Regular" };
+    contextLabel.fontSize = 13;
+    contextLabel.characters = row.context;
+    contextLabel.x = 60;
+    contextLabel.y = yPos + 25;
+    contextLabel.fills = [{ type: 'SOLID', color: { r: 0.6, g: 0.6, b: 0.6 } }];
+    frame.appendChild(contextLabel);
+    
+    // Critical text example
+    await figma.loadFontAsync({ family: "Inter", style: "Medium" });
+    const criticalText = figma.createText();
+    criticalText.fontName = { family: "Inter", style: "Medium" };
+    criticalText.fontSize = row.criticalSize;
+    criticalText.characters = row.criticalSize + " px";
+    criticalText.x = 300;
+    criticalText.y = yPos;
+    criticalText.fills = [{ type: 'SOLID', color: { r: 0.1, g: 0.1, b: 0.1 } }];
+    frame.appendChild(criticalText);
+    
+    // Non-critical text example
+    const noncriticalText = figma.createText();
+    noncriticalText.fontName = { family: "Inter", style: "Medium" };
+    noncriticalText.fontSize = row.noncriticalSize;
+    noncriticalText.characters = row.noncriticalSize + " px";
+    noncriticalText.x = 540;
+    noncriticalText.y = yPos;
+    noncriticalText.fills = [{ type: 'SOLID', color: { r: 0.1, g: 0.1, b: 0.1 } }];
+    frame.appendChild(noncriticalText);
+    
+    yPos += 80;
+  }
+  
+  // Footer note
+  yPos += 20;
+  const footer = figma.createText();
+  await figma.loadFontAsync({ family: "Inter", style: "Regular" });
+  footer.fontName = { family: "Inter", style: "Regular" };
+  footer.fontSize = 12;
+  footer.characters = "💡 Text is displayed at actual size. Critical = primary/safety info, Non-critical = secondary content";
+  footer.x = 60;
+  footer.y = yPos;
+  footer.fills = [{ type: 'SOLID', color: { r: 0.5, g: 0.5, b: 0.5 } }];
+  frame.appendChild(footer);
+  
+  // Select the frame
+  figma.currentPage.selection = [frame];
+  figma.viewport.scrollAndZoomIntoView([frame]);
+  
+  figma.closePlugin("✓ HE75 reference created!");
+}
+
+main();`;
+            
+            return script;
+        }
+
+        function generateSVG(exportData) {
+            const width = parseInt(exportData.width);
+            const height = parseInt(exportData.height);
+            
+            let svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="${width}" height="${height}" fill="#F9F9F9"/>
+  
+  <!-- Title -->
+  <text x="60" y="80" font-family="Inter, Arial, sans-serif" font-size="32" font-weight="bold" fill="#1a1a1a">
+    HE75 Type Sizing Reference
+  </text>
+  
+  <!-- Subtitle -->
+  <text x="60" y="110" font-family="Inter, Arial, sans-serif" font-size="14" fill="#666">
+    Screen: ${exportData.width}×${exportData.height}px | PPI: ${exportData.ppi} | Generated: ${new Date().toLocaleDateString()}
+  </text>
+  
+  <!-- Table Headers -->
+  <text x="60" y="170" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#666">
+    Viewing Distance
+  </text>
+  <text x="300" y="170" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#666">
+    Critical Information
+  </text>
+  <text x="540" y="170" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#666">
+    Non-critical Information
+  </text>
+  
+  <!-- Header separator line -->
+  <line x1="60" y1="185" x2="${width - 60}" y2="185" stroke="#E5E5E5" stroke-width="1"/>
+  
+`;
+            
+            let yPos = 205;
+            exportData.data.forEach((row, index) => {
+                const isEven = index % 2 === 0;
+                
+                // Zebra striping background
+                if (isEven) {
+                    svg += `  <rect x="0" y="${yPos - 10}" width="${width}" height="80" fill="#FAFAFA"/>\n`;
+                }
+                
+                // Distance label
+                svg += `  <text x="60" y="${yPos + 16}" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500" fill="#1a1a1a">${row.distance}</text>\n`;
+                
+                // Context label
+                svg += `  <text x="60" y="${yPos + 38}" font-family="Inter, Arial, sans-serif" font-size="13" fill="#999">${row.context}</text>\n`;
+                
+                // Critical text at actual size
+                svg += `  <text x="300" y="${yPos + 16 + row.criticalMin * 0.75}" font-family="Inter, Arial, sans-serif" font-size="${row.criticalMin}" font-weight="500" fill="#1a1a1a">${row.criticalMin} px</text>\n`;
+                
+                // Non-critical text at actual size
+                svg += `  <text x="540" y="${yPos + 16 + row.noncriticalMin * 0.75}" font-family="Inter, Arial, sans-serif" font-size="${row.noncriticalMin}" font-weight="500" fill="#1a1a1a">${row.noncriticalMin} px</text>\n`;
+                
+                // Row separator line
+                svg += `  <line x1="60" y1="${yPos + 70}" x2="${width - 60}" y2="${yPos + 70}" stroke="#F3F4F6" stroke-width="1"/>\n`;
+                
+                yPos += 80;
+            });
+            
+            // Footer note
+            yPos += 20;
+            svg += `  <text x="60" y="${yPos}" font-family="Inter, Arial, sans-serif" font-size="12" fill="#888">
+    💡 Text is displayed at actual size. Critical = primary/safety info, Non-critical = secondary content
+  </text>\n`;
+            
+            svg += `</svg>`;
+            
+            // Download SVG file
+            const blob = new Blob([svg], { type: 'image/svg+xml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `HE75-TypeSizing-${exportData.width}x${exportData.height}.svg`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            // Show success message
+            const btn = document.querySelector('.export-btn');
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = '✓ Downloaded!';
+            btn.style.background = '#10b981';
+            setTimeout(() => {
+                btn.innerHTML = originalHTML;
+                btn.style.background = '#3b82f6';
+            }, 2000);
+        }
+
+        function generateCSV(exportData) {
+            let csv = 'Distance,Context,Critical (px),Non-critical (px)\n';
+            exportData.data.forEach(row => {
+                csv += `"${row.distance}","${row.context}",${row.critical},${row.noncritical}\n`;
+            });
+            return csv;
+        }
+
+        function generateFigmaStyles(exportData) {
+            let output = 'FIGMA TEXT STYLES - HE75 STANDARD\n';
+            output += `Screen: ${exportData.width}×${exportData.height}px | PPI: ${exportData.ppi}\n`;
+            output += '='.repeat(60) + '\n\n';
+            
+            output += 'COPY THESE STYLE NAMES INTO FIGMA:\n\n';
+            
+            exportData.data.forEach(row => {
+                const distClean = row.distance.replace(' ', '');
+                output += `📱 ${distClean}\n`;
+                output += `   Text/Critical/${distClean} → ${row.criticalMin}px (Line: ${Math.round(row.criticalMin * 1.4)})\n`;
+                output += `   Text/Body/${distClean} → ${row.noncriticalMin}px (Line: ${Math.round(row.noncriticalMin * 1.5)})\n`;
+                if (row.isRange && row.criticalMin !== row.criticalMax) {
+                    output += `   Text/Critical/${distClean}-Max → ${row.criticalMax}px\n`;
+                }
+                if (row.isRange && row.noncriticalMin !== row.noncriticalMax) {
+                    output += `   Text/Body/${distClean}-Max → ${row.noncriticalMax}px\n`;
+                }
+                output += '\n';
+            });
+
+            output += '\nRECOMMENDED LINE HEIGHTS:\n';
+            output += '• Critical: 1.4× font size (closer spacing)\n';
+            output += '• Body/Non-critical: 1.5× font size (comfortable reading)\n';
+            
+            return output;
+        }
+
+        function generateJSON(exportData) {
+            const tokens = {
+                meta: {
+                    standard: "HE75",
+                    screen: {
+                        width: parseInt(exportData.width),
+                        height: parseInt(exportData.height),
+                        ppi: exportData.ppi
+                    },
+                    distanceUnit: exportData.distanceUnit,
+                    generated: new Date().toISOString()
+                },
+                typography: {}
+            };
+
+            exportData.data.forEach(row => {
+                const key = row.distance.replace(' ', '').toLowerCase();
+                tokens.typography[key] = {
+                    distance: row.distance,
+                    context: row.context,
+                    critical: {
+                        fontSize: row.criticalMin,
+                        lineHeight: Math.round(row.criticalMin * 1.4)
+                    },
+                    body: {
+                        fontSize: row.noncriticalMin,
+                        lineHeight: Math.round(row.noncriticalMin * 1.5)
+                    }
+                };
+                
+                if (row.isRange) {
+                    tokens.typography[key].critical.max = row.criticalMax;
+                    tokens.typography[key].body.max = row.noncriticalMax;
+                }
+            });
+
+            return JSON.stringify(tokens, null, 2);
+        }
+
+        function generateMarkdown(exportData) {
+            let md = `# HE75 Type Sizing\n\n`;
+            md += `**Screen:** ${exportData.width}×${exportData.height}px | **PPI:** ${exportData.ppi}\n\n`;
+            md += `| Distance | Context | Critical | Non-critical |\n`;
+            md += `|----------|---------|----------|-------------|\n`;
+            
+            exportData.data.forEach(row => {
+                md += `| ${row.distance} | ${row.context} | ${row.critical} px | ${row.noncritical} px |\n`;
+            });
+
+            md += `\n### Guidelines\n`;
+            md += `- **Critical Information:** Use larger sizes for safety-critical or primary content\n`;
+            md += `- **Non-critical Information:** Use smaller sizes for secondary content\n`;
+            md += `- **Line Height:** 1.4× for critical, 1.5× for body text\n`;
+
+            return md;
+        }
+
+        function generateReference(exportData) {
+            let ref = '╔═══════════════════════════════════════════════════════╗\n';
+            ref += '║          HE75 TYPE SIZING - QUICK REFERENCE           ║\n';
+            ref += '╠═══════════════════════════════════════════════════════╣\n';
+            ref += `║ Screen: ${exportData.width}×${exportData.height}px | PPI: ${exportData.ppi}`.padEnd(56) + '║\n';
+            ref += '╠════════════════╦══════════════╦══════════════════════╣\n';
+            ref += '║ Distance       ║ Critical     ║ Non-critical         ║\n';
+            ref += '╠════════════════╬══════════════╬══════════════════════╣\n';
+            
+            exportData.data.forEach(row => {
+                const dist = row.distance.padEnd(14);
+                const crit = (row.critical + ' px').padEnd(12);
+                const noncrit = (row.noncritical + ' px').padEnd(20);
+                ref += `║ ${dist} ║ ${crit} ║ ${noncrit} ║\n`;
+                const context = row.context.padEnd(14);
+                ref += `║ ${context} ║              ║                      ║\n`;
+                ref += '╠════════════════╬══════════════╬══════════════════════╣\n';
+            });
+            
+            ref += '║ 💡 TIP: Use Critical sizes for primary actions/info  ║\n';
+            ref += '║        Use Non-critical for secondary content        ║\n';
+            ref += '╚═══════════════════════════════════════════════════════╝\n';
+            
+            return ref;
+        }
+
+        function copyToClipboard(text, format) {
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = document.querySelector('.export-btn');
+                const originalHTML = btn.innerHTML;
+                btn.innerHTML = '✓ Copied!';
+                btn.style.background = '#10b981';
+                setTimeout(() => {
+                    btn.innerHTML = originalHTML;
+                    btn.style.background = '#3b82f6';
+                }, 2000);
+            }).catch(err => {
+                alert('Failed to copy to clipboard. Please try again.');
+            });
+        }
+
+        // Unit toggle functionality
+        document.querySelectorAll('.unit-toggle button').forEach(button => {
+            button.addEventListener('click', function() {
+                document.querySelectorAll('.unit-toggle button').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                updateInfo();
+            });
+        });
+
+        // Event listeners
+        document.getElementById('width').addEventListener('input', updateInfo);
+        document.getElementById('height').addEventListener('input', updateInfo);
+        document.getElementById('diagonal').addEventListener('input', updateInfo);
+        document.getElementById('distance-unit').addEventListener('change', updateResults);
+        document.getElementById('critical-mode').addEventListener('change', updateResults);
+        document.getElementById('noncritical-mode').addEventListener('change', updateResults);
+
+        // Initial calculation
+        updateInfo();
+    </script>
+</body>
+</html>

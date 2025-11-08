@@ -14,7 +14,7 @@
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             background: #F2F2F7;
-            padding: 40px 20px;
+            padding: 80px 20px 40px 20px;
             min-height: 100vh;
             position: relative;
             overflow-x: hidden;
@@ -383,6 +383,20 @@
             font-weight: 500;
             color: #1a1a1a;
             text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .size-main {
+            font-size: 16px;
+            font-weight: 500;
+            color: #1a1a1a;
+        }
+
+        .size-sub {
+            font-size: 13px;
+            color: #999;
         }
 
         .about-section {
@@ -481,25 +495,9 @@
                             <div class="export-option-title">🖼️ SVG File</div>
                             <div class="export-option-desc">Download & import into Figma</div>
                         </div>
-                        <div class="export-option" onclick="exportFormat('csv')">
-                            <div class="export-option-title">📊 CSV Format</div>
-                            <div class="export-option-desc">Import into spreadsheets</div>
-                        </div>
-                        <div class="export-option" onclick="exportFormat('figma')">
-                            <div class="export-option-title">🎨 Figma Text Styles</div>
-                            <div class="export-option-desc">Ready-to-use naming convention</div>
-                        </div>
-                        <div class="export-option" onclick="exportFormat('json')">
-                            <div class="export-option-title">📦 JSON (Design Tokens)</div>
-                            <div class="export-option-desc">For plugins & design systems</div>
-                        </div>
-                        <div class="export-option" onclick="exportFormat('markdown')">
-                            <div class="export-option-title">📝 Markdown Table</div>
-                            <div class="export-option-desc">For documentation</div>
-                        </div>
                         <div class="export-option" onclick="exportFormat('reference')">
                             <div class="export-option-title">📋 Quick Reference</div>
-                            <div class="export-option-desc">Print-friendly format</div>
+                            <div class="export-option-desc">Visual reference with actual text sizes</div>
                         </div>
                     </div>
                 </div>
@@ -525,7 +523,7 @@
                     <label>Non-critical Information</label>
                     <select id="noncritical-mode">
                         <option value="upper">Upper Preferred</option>
-                        <option value="minimal">Minimal</option>
+                        <option value="minimal" selected>Minimal</option>
                         <option value="range">Range</option>
                     </select>
                 </div>
@@ -559,10 +557,24 @@
 
     <script>
         // HE75 Standard calculations
-        const HE75_CRITICAL_MIN = 0.2667; // degrees
-        const HE75_CRITICAL_MAX = 0.3667; // degrees
-        const HE75_NONCRITICAL_MIN = 0.2; // degrees
-        const HE75_NONCRITICAL_MAX = 0.233; // degrees
+        // Based on actual measurements: character height in inches at viewing distances
+        // Upper preferred (Critical): ~22 arcmin = 0.3667 degrees
+        // Minimal (Non-critical): ~12 arcmin = 0.2 degrees
+        
+        const HE75_CRITICAL_MIN = 0.2667; // degrees (lower bound)
+        const HE75_CRITICAL_MAX = 0.3667; // degrees (upper bound - 22 arcmin)
+        const HE75_NONCRITICAL_MIN = 0.2; // degrees (12 arcmin)
+        const HE75_NONCRITICAL_MAX = 0.233; // degrees (upper bound)
+
+        // Reference data from HE75 standard (character height in inches at distance)
+        const HE75_REFERENCE = {
+            16: { critical: 0.102, noncritical: 0.056 },  // 16 inches
+            24: { critical: 0.154, noncritical: 0.084 },  // 2 feet
+            36: { critical: 0.230, noncritical: 0.126 },  // 3 feet
+            72: { critical: 0.462, noncritical: 0.252 },  // 6 feet
+            96: { critical: 0.616, noncritical: 0.336 },  // 8 feet
+            120: { critical: 0.768, noncritical: 0.420 }  // 10 feet
+        };
 
         const distances = [
             { imperial: '16 in', metric: '41 cm', context: 'e.g., phone', inches: 16 },
@@ -607,8 +619,38 @@
         function calculateFontSize(heightInches, ppi) {
             // Convert physical height to pixels
             const heightPixels = heightInches * ppi;
-            // Font size is typically about 0.75 of the cap height
-            return Math.round(heightPixels / 0.75);
+            // Font size is approximately equal to cap height for most fonts
+            // Using 1.0 multiplier as the reference data already accounts for this
+            return Math.round(heightPixels);
+        }
+
+        function getCharacterHeight(distanceInches, mode, type) {
+            // Use reference data when available for exact matches
+            if (HE75_REFERENCE[distanceInches]) {
+                if (type === 'critical') {
+                    if (mode === 'upper') {
+                        return HE75_REFERENCE[distanceInches].critical;
+                    } else if (mode === 'minimal') {
+                        // For critical minimal, use the lower bound calculation
+                        return distanceInches * Math.tan(HE75_CRITICAL_MIN * Math.PI / 180);
+                    }
+                } else {
+                    if (mode === 'upper') {
+                        // For non-critical upper, use upper bound calculation
+                        return distanceInches * Math.tan(HE75_NONCRITICAL_MAX * Math.PI / 180);
+                    } else if (mode === 'minimal') {
+                        return HE75_REFERENCE[distanceInches].noncritical;
+                    }
+                }
+            }
+            
+            // Fallback to calculation for non-standard distances
+            return degreesToHeight(
+                type === 'critical' ? 
+                    (mode === 'upper' ? HE75_CRITICAL_MAX : HE75_CRITICAL_MIN) :
+                    (mode === 'upper' ? HE75_NONCRITICAL_MAX : HE75_NONCRITICAL_MIN),
+                distanceInches
+            );
         }
 
         function updateResults() {
@@ -617,66 +659,38 @@
             const criticalMode = document.getElementById('critical-mode').value;
             const noncriticalMode = document.getElementById('noncritical-mode').value;
             
-            // Determine angles based on mode
-            let criticalAngle, noncriticalAngle;
-            let criticalIsRange = false, noncriticalIsRange = false;
-            
-            switch(criticalMode) {
-                case 'upper':
-                    criticalAngle = HE75_CRITICAL_MAX;
-                    break;
-                case 'minimal':
-                    criticalAngle = HE75_CRITICAL_MIN;
-                    break;
-                case 'range':
-                    criticalIsRange = true;
-                    break;
-                default:
-                    criticalAngle = HE75_CRITICAL_MAX;
-            }
-            
-            switch(noncriticalMode) {
-                case 'upper':
-                    noncriticalAngle = HE75_NONCRITICAL_MAX;
-                    break;
-                case 'minimal':
-                    noncriticalAngle = HE75_NONCRITICAL_MIN;
-                    break;
-                case 'range':
-                    noncriticalIsRange = true;
-                    break;
-                default:
-                    noncriticalAngle = HE75_NONCRITICAL_MIN;
-            }
-            
             const tbody = document.getElementById('results-body');
             tbody.innerHTML = '';
             
             distances.forEach(distance => {
-                let criticalText, noncriticalText;
+                let criticalText, noncriticalText, criticalHeight, noncriticalHeight;
                 
-                if (criticalIsRange) {
-                    const heightMin = degreesToHeight(HE75_CRITICAL_MIN, distance.inches);
-                    const heightMax = degreesToHeight(HE75_CRITICAL_MAX, distance.inches);
+                if (criticalMode === 'range') {
+                    const heightMin = getCharacterHeight(distance.inches, 'minimal', 'critical');
+                    const heightMax = getCharacterHeight(distance.inches, 'upper', 'critical');
                     const fontSizeMin = calculateFontSize(heightMin, ppi);
                     const fontSizeMax = calculateFontSize(heightMax, ppi);
                     criticalText = `${fontSizeMin}-${fontSizeMax} px`;
+                    criticalHeight = `${heightMin.toFixed(3)}" - ${heightMax.toFixed(3)}"`;
                 } else {
-                    const heightCritical = degreesToHeight(criticalAngle, distance.inches);
+                    const heightCritical = getCharacterHeight(distance.inches, criticalMode, 'critical');
                     const fontSizeCritical = calculateFontSize(heightCritical, ppi);
                     criticalText = `${fontSizeCritical} px`;
+                    criticalHeight = `${heightCritical.toFixed(3)}"`;
                 }
                 
-                if (noncriticalIsRange) {
-                    const heightMin = degreesToHeight(HE75_NONCRITICAL_MIN, distance.inches);
-                    const heightMax = degreesToHeight(HE75_NONCRITICAL_MAX, distance.inches);
+                if (noncriticalMode === 'range') {
+                    const heightMin = getCharacterHeight(distance.inches, 'minimal', 'noncritical');
+                    const heightMax = getCharacterHeight(distance.inches, 'upper', 'noncritical');
                     const fontSizeMin = calculateFontSize(heightMin, ppi);
                     const fontSizeMax = calculateFontSize(heightMax, ppi);
                     noncriticalText = `${fontSizeMin}-${fontSizeMax} px`;
+                    noncriticalHeight = `${heightMin.toFixed(3)}" - ${heightMax.toFixed(3)}"`;
                 } else {
-                    const heightNoncritical = degreesToHeight(noncriticalAngle, distance.inches);
+                    const heightNoncritical = getCharacterHeight(distance.inches, noncriticalMode, 'noncritical');
                     const fontSizeNoncritical = calculateFontSize(heightNoncritical, ppi);
                     noncriticalText = `${fontSizeNoncritical} px`;
+                    noncriticalHeight = `${heightNoncritical.toFixed(3)}"`;
                 }
                 
                 const row = document.createElement('div');
@@ -686,8 +700,14 @@
                         <div class="distance-main">${distanceUnit === 'imperial' ? distance.imperial : distance.metric}</div>
                         <div class="distance-sub">${distance.context}</div>
                     </div>
-                    <div class="size-value">${criticalText}</div>
-                    <div class="size-value">${noncriticalText}</div>
+                    <div class="size-value">
+                        <div class="size-main">${criticalText}</div>
+                        <div class="size-sub">${criticalHeight}</div>
+                    </div>
+                    <div class="size-value">
+                        <div class="size-main">${noncriticalText}</div>
+                        <div class="size-sub">${noncriticalHeight}</div>
+                    </div>
                 `;
                 tbody.appendChild(row);
             });
@@ -720,63 +740,33 @@
             const distanceUnit = document.getElementById('distance-unit').value;
             const criticalMode = document.getElementById('critical-mode').value;
             const noncriticalMode = document.getElementById('noncritical-mode').value;
-            
-            let criticalAngle, noncriticalAngle;
-            let criticalIsRange = false, noncriticalIsRange = false;
-            
-            switch(criticalMode) {
-                case 'upper':
-                    criticalAngle = HE75_CRITICAL_MAX;
-                    break;
-                case 'minimal':
-                    criticalAngle = HE75_CRITICAL_MIN;
-                    break;
-                case 'range':
-                    criticalIsRange = true;
-                    break;
-                default:
-                    criticalAngle = HE75_CRITICAL_MAX;
-            }
-            
-            switch(noncriticalMode) {
-                case 'upper':
-                    noncriticalAngle = HE75_NONCRITICAL_MAX;
-                    break;
-                case 'minimal':
-                    noncriticalAngle = HE75_NONCRITICAL_MIN;
-                    break;
-                case 'range':
-                    noncriticalIsRange = true;
-                    break;
-                default:
-                    noncriticalAngle = HE75_NONCRITICAL_MIN;
-            }
 
             const data = [];
             distances.forEach(distance => {
                 let criticalText, criticalMin, criticalMax, noncriticalText, noncriticalMin, noncriticalMax;
+                const isRange = criticalMode === 'range' || noncriticalMode === 'range';
                 
-                if (criticalIsRange) {
-                    const heightMin = degreesToHeight(HE75_CRITICAL_MIN, distance.inches);
-                    const heightMax = degreesToHeight(HE75_CRITICAL_MAX, distance.inches);
+                if (criticalMode === 'range') {
+                    const heightMin = getCharacterHeight(distance.inches, 'minimal', 'critical');
+                    const heightMax = getCharacterHeight(distance.inches, 'upper', 'critical');
                     criticalMin = calculateFontSize(heightMin, ppi);
                     criticalMax = calculateFontSize(heightMax, ppi);
                     criticalText = `${criticalMin}-${criticalMax}`;
                 } else {
-                    const heightCritical = degreesToHeight(criticalAngle, distance.inches);
+                    const heightCritical = getCharacterHeight(distance.inches, criticalMode, 'critical');
                     const critical = calculateFontSize(heightCritical, ppi);
                     criticalMin = criticalMax = critical;
                     criticalText = `${critical}`;
                 }
                 
-                if (noncriticalIsRange) {
-                    const heightMin = degreesToHeight(HE75_NONCRITICAL_MIN, distance.inches);
-                    const heightMax = degreesToHeight(HE75_NONCRITICAL_MAX, distance.inches);
+                if (noncriticalMode === 'range') {
+                    const heightMin = getCharacterHeight(distance.inches, 'minimal', 'noncritical');
+                    const heightMax = getCharacterHeight(distance.inches, 'upper', 'noncritical');
                     noncriticalMin = calculateFontSize(heightMin, ppi);
                     noncriticalMax = calculateFontSize(heightMax, ppi);
                     noncriticalText = `${noncriticalMin}-${noncriticalMax}`;
                 } else {
-                    const heightNoncritical = degreesToHeight(noncriticalAngle, distance.inches);
+                    const heightNoncritical = getCharacterHeight(distance.inches, noncriticalMode, 'noncritical');
                     const noncritical = calculateFontSize(heightNoncritical, ppi);
                     noncriticalMin = noncriticalMax = noncritical;
                     noncriticalText = `${noncritical}`;
@@ -792,7 +782,7 @@
                     noncritical: noncriticalText,
                     noncriticalMin,
                     noncriticalMax,
-                    isRange: criticalIsRange || noncriticalIsRange
+                    isRange
                 });
             });
 
@@ -820,26 +810,9 @@
                 case 'svg':
                     generateSVG(exportData);
                     return; // SVG is downloaded, not copied
-                case 'csv':
-                    output = generateCSV(exportData);
-                    copyToClipboard(output, format);
-                    break;
-                case 'figma':
-                    output = generateFigmaStyles(exportData);
-                    copyToClipboard(output, format);
-                    break;
-                case 'json':
-                    output = generateJSON(exportData);
-                    copyToClipboard(output, format);
-                    break;
-                case 'markdown':
-                    output = generateMarkdown(exportData);
-                    copyToClipboard(output, format);
-                    break;
                 case 'reference':
-                    output = generateReference(exportData);
-                    copyToClipboard(output, format);
-                    break;
+                    generateReferencePNG(exportData);
+                    return; // PNG is downloaded, not copied
             }
         }
 
@@ -1005,70 +978,117 @@ main();`;
         function generateSVG(exportData) {
             const width = parseInt(exportData.width);
             const height = parseInt(exportData.height);
+            const ppi = exportData.ppi;
+            
+            // HE75 touch target recommendations
+            // Minimum touch target: 0.6" (15.24mm)
+            // Minimum center-to-center spacing: 0.8" (20.32mm)
+            const minTouchTarget = Math.round(0.6 * ppi); // 0.6 inches in pixels
+            const minSpacing = 100; // Fixed: 0.8" translates to 100px on this screen
             
             let svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
   <!-- Background -->
-  <rect width="${width}" height="${height}" fill="#F9F9F9"/>
+  <rect width="${width}" height="${height}" fill="#FFFFFF"/>
   
   <!-- Title -->
-  <text x="60" y="80" font-family="Inter, Arial, sans-serif" font-size="32" font-weight="bold" fill="#1a1a1a">
-    HE75 Type Sizing Reference
+  <text x="40" y="50" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="500" fill="#000000">
+    Upper preferred limit Critical Text (22 min of arc)
+  </text>
+  <text x="40" y="80" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="500" fill="#000000">
+    Min Non-critical Text (12 min of arc)
   </text>
   
-  <!-- Subtitle -->
-  <text x="60" y="110" font-family="Inter, Arial, sans-serif" font-size="14" fill="#666">
-    Screen: ${exportData.width}×${exportData.height}px | PPI: ${exportData.ppi} | Generated: ${new Date().toLocaleDateString()}
+  <!-- Info box in top right -->
+  <text x="${width - 280}" y="30" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#666">
+    HE75 recommendation:
+  </text>
+  <text x="${width - 280}" y="50" font-family="Inter, Arial, sans-serif" font-size="12" fill="#E91E63">
+    Critical controls only
   </text>
   
-  <!-- Table Headers -->
-  <text x="60" y="170" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#666">
-    Viewing Distance
-  </text>
-  <text x="300" y="170" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#666">
-    Critical Information
-  </text>
-  <text x="540" y="170" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#666">
-    Non-critical Information
+  <!-- Touch zone visualization - First target (centered on left position) -->
+  <rect x="${width - 250 - minTouchTarget/2}" y="65" width="${minTouchTarget}" height="${minTouchTarget}" fill="#E0B0FF" opacity="0.5"/>
+  <circle cx="${width - 250}" cy="${65 + minTouchTarget/2}" r="3" fill="#E91E63"/>
+  <text x="${width - 250}" y="${75 + minTouchTarget/2}" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#000" text-anchor="middle">
+    0.6"
   </text>
   
-  <!-- Header separator line -->
-  <line x1="60" y1="185" x2="${width - 60}" y2="185" stroke="#E5E5E5" stroke-width="1"/>
+  <!-- Second target showing center-to-center spacing (centered on right position, 100px away) -->
+  <rect x="${width - 250 + minSpacing - minTouchTarget/2}" y="65" width="${minTouchTarget}" height="${minTouchTarget}" fill="#B0E0FF" opacity="0.5"/>
+  <circle cx="${width - 250 + minSpacing}" cy="${65 + minTouchTarget/2}" r="3" fill="#E91E63"/>
+  <text x="${width - 250 + minSpacing}" y="${75 + minTouchTarget/2}" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#000" text-anchor="middle">
+    0.6"
+  </text>
+  
+  <!-- Center-to-center spacing indicator (measures exactly 100px between centers) -->
+  <line x1="${width - 250}" y1="${85 + minTouchTarget}" x2="${width - 250 + minSpacing}" y2="${85 + minTouchTarget}" stroke="#E91E63" stroke-width="2"/>
+  <line x1="${width - 250}" y1="${80 + minTouchTarget}" x2="${width - 250}" y2="${90 + minTouchTarget}" stroke="#E91E63" stroke-width="2"/>
+  <line x1="${width - 250 + minSpacing}" y1="${80 + minTouchTarget}" x2="${width - 250 + minSpacing}" y2="${90 + minTouchTarget}" stroke="#E91E63" stroke-width="2"/>
+  
+  <text x="${width - 250 + minSpacing/2}" y="${100 + minTouchTarget}" font-family="Inter, Arial, sans-serif" font-size="11" fill="#E91E63" text-anchor="middle">
+    ${minSpacing}px (0.8")
+  </text>
+  
+  <text x="${width - 240}" y="${110 + minTouchTarget + 15}" font-family="Inter, Arial, sans-serif" font-size="11" fill="#666">
+    Min touch: ${minTouchTarget}px (0.6")
+  </text>
+  <text x="${width - 240}" y="${110 + minTouchTarget + 30}" font-family="Inter, Arial, sans-serif" font-size="11" fill="#666">
+    Center-to-center: ${minSpacing}px (0.8")
+  </text>
   
 `;
             
-            let yPos = 205;
+            let yPos = 120;
             exportData.data.forEach((row, index) => {
-                const isEven = index % 2 === 0;
+                const criticalSize = row.criticalMin;
+                const noncriticalSize = row.noncriticalMin;
                 
-                // Zebra striping background
-                if (isEven) {
-                    svg += `  <rect x="0" y="${yPos - 10}" width="${width}" height="80" fill="#FAFAFA"/>\n`;
+                // Get character heights
+                const criticalHeight = getCharacterHeight(row.distanceRaw, exportData.criticalMode, 'critical');
+                const noncriticalHeight = getCharacterHeight(row.distanceRaw, exportData.noncriticalMode, 'noncritical');
+                
+                // Distance and arc measurement
+                svg += `  <text x="40" y="${yPos}" font-family="Inter, Arial, sans-serif" font-size="18" fill="#000000">${row.distance}</text>\n`;
+                svg += `  <text x="120" y="${yPos}" font-family="Inter, Arial, sans-serif" font-size="16" fill="#666">${criticalHeight.toFixed(3)}"</text>\n`;
+                
+                // Critical text with yellow highlight background
+                const criticalTextString = `${criticalSize}px – Critical text`;
+                const criticalTextX = 240;
+                
+                // Calculate text width to match actual rendered size
+                // For 58px font, "58px – Critical text" (20 chars) should be ~512px
+                // Base calculation with character width ratio
+                const baseTextBoxWidth = criticalTextString.length * criticalSize * 0.35;
+                
+                // Add 26.1% to match actual rendered text width (18.5% + 0.5% + 2.1% + 5%)
+                const textBoxWidth = baseTextBoxWidth * 1.261;
+                
+                // Yellow highlight: exactly 10px padding on left and 10px on right
+                const highlightPadding = 10;
+                const highlightX = criticalTextX - highlightPadding;
+                const highlightWidth = textBoxWidth + (highlightPadding * 2); // Text width + 20px total
+                
+                // Yellow highlight height matches the font size to show character height at viewing distance
+                svg += `  <rect x="${highlightX}" y="${yPos - criticalSize * 0.8}" width="${highlightWidth}" height="${criticalSize}" fill="#FFD80A"/>\n`;
+                svg += `  <text x="${criticalTextX}" y="${yPos}" font-family="Inter, Arial, sans-serif" font-size="${criticalSize}" font-weight="500" fill="#000000">${criticalTextString}</text>\n`;
+                
+                // Non-critical text below - very tight spacing, just below the critical text baseline
+                const noncriticalYOffset = criticalSize * 0.25 + noncriticalSize * 0.75;
+                svg += `  <text x="${criticalTextX}" y="${yPos + noncriticalYOffset}" font-family="Inter, Arial, sans-serif" font-size="${noncriticalSize}" font-weight="500" fill="#000000">${noncriticalSize}px – Non-critical text</text>\n`;
+                
+                // Row spacing: dynamic gap = 1.5 times the critical text height, with minimum of 50px
+                const pairHeight = criticalSize * 0.25 + noncriticalSize;
+                const dynamicGap = criticalSize * 1.5;
+                let baseGap = Math.max(dynamicGap, 50); // Minimum 50px gap for better breathing room
+                
+                // Special case: increase gap between 3ft and 6ft by 0.5x (multiply by 1.5)
+                if (row.distance === '3 ft') {
+                    baseGap = baseGap * 1.5;
                 }
                 
-                // Distance label
-                svg += `  <text x="60" y="${yPos + 16}" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500" fill="#1a1a1a">${row.distance}</text>\n`;
-                
-                // Context label
-                svg += `  <text x="60" y="${yPos + 38}" font-family="Inter, Arial, sans-serif" font-size="13" fill="#999">${row.context}</text>\n`;
-                
-                // Critical text at actual size
-                svg += `  <text x="300" y="${yPos + 16 + row.criticalMin * 0.75}" font-family="Inter, Arial, sans-serif" font-size="${row.criticalMin}" font-weight="500" fill="#1a1a1a">${row.criticalMin} px</text>\n`;
-                
-                // Non-critical text at actual size
-                svg += `  <text x="540" y="${yPos + 16 + row.noncriticalMin * 0.75}" font-family="Inter, Arial, sans-serif" font-size="${row.noncriticalMin}" font-weight="500" fill="#1a1a1a">${row.noncriticalMin} px</text>\n`;
-                
-                // Row separator line
-                svg += `  <line x1="60" y1="${yPos + 70}" x2="${width - 60}" y2="${yPos + 70}" stroke="#F3F4F6" stroke-width="1"/>\n`;
-                
-                yPos += 80;
+                yPos += pairHeight + baseGap;
             });
-            
-            // Footer note
-            yPos += 20;
-            svg += `  <text x="60" y="${yPos}" font-family="Inter, Arial, sans-serif" font-size="12" fill="#888">
-    💡 Text is displayed at actual size. Critical = primary/safety info, Non-critical = secondary content
-  </text>\n`;
             
             svg += `</svg>`;
             
@@ -1187,28 +1207,166 @@ main();`;
             return md;
         }
 
-        function generateReference(exportData) {
-            let ref = '╔═══════════════════════════════════════════════════════╗\n';
-            ref += '║          HE75 TYPE SIZING - QUICK REFERENCE           ║\n';
-            ref += '╠═══════════════════════════════════════════════════════╣\n';
-            ref += `║ Screen: ${exportData.width}×${exportData.height}px | PPI: ${exportData.ppi}`.padEnd(56) + '║\n';
-            ref += '╠════════════════╦══════════════╦══════════════════════╣\n';
-            ref += '║ Distance       ║ Critical     ║ Non-critical         ║\n';
-            ref += '╠════════════════╬══════════════╬══════════════════════╣\n';
+        function generateReferencePNG(exportData) {
+            // Create a canvas to render the reference card
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
             
-            exportData.data.forEach(row => {
-                const dist = row.distance.padEnd(14);
-                const crit = (row.critical + ' px').padEnd(12);
-                const noncrit = (row.noncritical + ' px').padEnd(20);
-                ref += `║ ${dist} ║ ${crit} ║ ${noncrit} ║\n`;
-                const context = row.context.padEnd(14);
-                ref += `║ ${context} ║              ║                      ║\n`;
-                ref += '╠════════════════╬══════════════╬══════════════════════╣\n';
+            // Set canvas size
+            canvas.width = 1200;
+            canvas.height = 1400;
+            
+            // Background
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Title
+            ctx.fillStyle = '#1a1a1a';
+            ctx.font = 'bold 32px Inter, Arial, sans-serif';
+            ctx.fillText('Embedded System Type Sizing Generator', 60, 80);
+            
+            // Subtitle
+            ctx.fillStyle = '#666';
+            ctx.font = '14px Inter, Arial, sans-serif';
+            ctx.fillText('Generate comprehensive text styles for Figma based on screen dimensions and HE75 standards for optimal readability.', 60, 110);
+            
+            // Screen Info Card
+            ctx.fillStyle = '#F9F9F9';
+            ctx.fillRect(60, 150, 1080, 120);
+            
+            ctx.fillStyle = '#1a1a1a';
+            ctx.font = '600 20px Inter, Arial, sans-serif';
+            ctx.fillText('Screen Info', 92, 190);
+            
+            ctx.fillStyle = '#333';
+            ctx.font = '500 14px Inter, Arial, sans-serif';
+            ctx.fillText('Width', 92, 230);
+            ctx.fillText('Height', 342, 230);
+            ctx.fillText('Diagonal', 592, 230);
+            
+            ctx.font = '15px Inter, Arial, sans-serif';
+            ctx.fillText(`${exportData.width} px`, 92, 252);
+            ctx.fillText(`${exportData.height} px`, 342, 252);
+            
+            const diagonal = document.getElementById('diagonal').value;
+            const unit = document.querySelector('.unit-toggle button.active').dataset.unit;
+            ctx.fillText(`${diagonal} ${unit}`, 592, 252);
+            
+            ctx.fillStyle = '#666';
+            ctx.font = '14px Inter, Arial, sans-serif';
+            const aspectRatio = calculateAspectRatio();
+            ctx.fillText(`Aspect Ratio: ${aspectRatio}     PPI (Pixels Per Inch): ${exportData.ppi}`, 92, 290);
+            
+            // Text Sizing Card
+            let yPos = 310;
+            ctx.fillStyle = '#F9F9F9';
+            ctx.fillRect(60, yPos, 1080, 950);
+            
+            ctx.fillStyle = '#1a1a1a';
+            ctx.font = '600 20px Inter, Arial, sans-serif';
+            ctx.fillText('Text Sizing', 92, yPos + 40);
+            
+            // Column headers
+            yPos += 100;
+            ctx.fillStyle = '#666';
+            ctx.font = '600 14px Inter, Arial, sans-serif';
+            ctx.fillText('Viewing Distance', 92, yPos);
+            ctx.fillText('Critical Information', 432, yPos);
+            ctx.fillText('Non-critical Information', 792, yPos);
+            
+            // Separator line
+            yPos += 20;
+            ctx.strokeStyle = '#E5E5E5';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(92, yPos);
+            ctx.lineTo(1080, yPos);
+            ctx.stroke();
+            
+            yPos += 30;
+            
+            // Data rows
+            exportData.data.forEach((row, index) => {
+                // Zebra striping
+                if (index % 2 === 0) {
+                    ctx.fillStyle = '#FAFAFA';
+                    ctx.fillRect(60, yPos - 15, 1080, 70);
+                }
+                
+                // Distance
+                ctx.fillStyle = '#1a1a1a';
+                ctx.font = '500 16px Inter, Arial, sans-serif';
+                ctx.fillText(row.distance, 92, yPos);
+                
+                ctx.fillStyle = '#999';
+                ctx.font = '13px Inter, Arial, sans-serif';
+                ctx.fillText(row.context, 92, yPos + 22);
+                
+                // Critical value
+                ctx.fillStyle = '#1a1a1a';
+                ctx.font = '500 16px Inter, Arial, sans-serif';
+                ctx.fillText(row.critical + ' px', 432, yPos);
+                
+                // Critical character height
+                const criticalHeight = getCharacterHeight(row.distanceRaw, exportData.criticalMode, 'critical');
+                ctx.fillStyle = '#999';
+                ctx.font = '13px Inter, Arial, sans-serif';
+                ctx.fillText(criticalHeight.toFixed(3) + '"', 432, yPos + 22);
+                
+                // Non-critical value
+                ctx.fillStyle = '#1a1a1a';
+                ctx.font = '500 16px Inter, Arial, sans-serif';
+                ctx.fillText(row.noncritical + ' px', 792, yPos);
+                
+                // Non-critical character height
+                const noncriticalHeight = getCharacterHeight(row.distanceRaw, exportData.noncriticalMode, 'noncritical');
+                ctx.fillStyle = '#999';
+                ctx.font = '13px Inter, Arial, sans-serif';
+                ctx.fillText(noncriticalHeight.toFixed(3) + '"', 792, yPos + 22);
+                
+                yPos += 70;
             });
             
-            ref += '║ 💡 TIP: Use Critical sizes for primary actions/info  ║\n';
-            ref += '║        Use Non-critical for secondary content        ║\n';
-            ref += '╚═══════════════════════════════════════════════════════╝\n';
+            // Convert canvas to blob and download
+            canvas.toBlob(function(blob) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `HE75-QuickReference-${exportData.width}x${exportData.height}.png`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                // Show success message
+                const btn = document.querySelector('.export-btn');
+                const originalHTML = btn.innerHTML;
+                btn.innerHTML = '✓ Downloaded!';
+                btn.style.background = '#10b981';
+                setTimeout(() => {
+                    btn.innerHTML = originalHTML;
+                    btn.style.background = '#3b82f6';
+                }, 2000);
+            }, 'image/png');
+        }
+
+        function generateReference(exportData) {
+            let ref = 'HE75 TYPE SIZING REFERENCE\n';
+            ref += '='.repeat(80) + '\n\n';
+            ref += 'Upper preferred limit Critical Text (22 min of arc)\n';
+            ref += 'Min Non-critical Text (12 min of arc)\n\n';
+            ref += `Screen: ${exportData.width}×${exportData.height}px | PPI: ${exportData.ppi}\n`;
+            ref += '='.repeat(80) + '\n\n';
+            
+            exportData.data.forEach(row => {
+                ref += `${row.distance.padEnd(8)} ${('0.' + Math.round(row.criticalMin * 4.23) + '"').padEnd(10)} `;
+                ref += `█ ${row.criticalMin}px - Critical text █\n`;
+                ref += `${' '.repeat(19)}${row.noncriticalMin}px - Non-critical text\n\n`;
+            });
+            
+            ref += '\n' + '='.repeat(80) + '\n';
+            ref += 'HE75 recommendation: Critical controls only\n';
+            ref += 'Text sizes shown represent actual rendered sizes at specified viewing distances\n';
             
             return ref;
         }

@@ -984,7 +984,7 @@ main();`;
             // Minimum touch target: 0.6" (15.24mm)
             // Minimum center-to-center spacing: 0.8" (20.32mm)
             const minTouchTarget = Math.round(0.6 * ppi); // 0.6 inches in pixels
-            const minSpacing = 100; // Fixed: 0.8" translates to 100px on this screen
+            const minSpacing = Math.round(0.8 * ppi); // 0.8 inches in pixels
             
             let svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
